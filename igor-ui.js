@@ -116,4 +116,3 @@ function switchCombatSubtab(id){document.querySelectorAll('[data-combat-subtab]'
 document.querySelectorAll('[data-combat-subtab]').forEach(b=>b.onclick=()=>switchCombatSubtab(b.dataset.combatSubtab));
 $('incomingDamage').oninput=updateDamagePreview;
 $('tempHpInput').oninput=e=>{state.tempHp=Math.max(0,Math.floor(Number(e.target.value)||0));state.tempSource=state.tempHp?'Manuel':'';saveState();updateDamagePreview();let s=$('tempHpSource');if(s)s.textContent=state.tempHp?'Manuel':'aucun';};
-$('manSelect').addEventListener('change',updateManeuverTheme);
