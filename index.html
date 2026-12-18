@@ -3,7 +3,7 @@
 <head>
 <script src="companion-storage.js?v=23-lot1"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#160b06">
-<title>Igor - Compagnon</title>
+<title>Igor Dragan · Companion V1.1</title>
 <style>
 :root{
   --bg:#08090b;--panel:#121416;--panel2:#181a1d;--ink:#f5f1e9;--muted:#a9adb2;
@@ -233,12 +233,16 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
 }
 </style>
 <script src="rpg-dialogs.js?v=4-lot1-dialogs"></script>
-<link rel="stylesheet" href="igor.css">
+<link rel="stylesheet" href="igor.css?v=igor-1.1">
 </head>
 <body>
 <div id="fxLayer" aria-hidden="true"></div>
 <div id="ribbon" onclick="handleRibbonClick(event)"><div class="rt" id="rtitle">Igor Dragan</div><div class="rb" id="rbody"></div><div id="rActions" class="ribbon-actions"></div></div>
 <div id="hitModal" class="hit-modal" hidden><div class="hit-box"><div class="eyebrow" id="hitTitle">Jet d’attaque</div><div class="hit-roll" id="hitRoll">—</div><div class="hit-detail" id="hitDetail"></div><div class="hit-question">Est-ce que l’attaque touche ?</div><div class="hit-actions"><button id="hitNo" class="hit-no">Raté</button><button id="hitYes" class="hit-yes">Touché</button></div></div></div>
+<dialog id="igorTargetPicker" class="rpg-group" aria-labelledby="igorTargetTitle">
+  <header><h2 id="igorTargetTitle">Choisir une cible</h2><form method="dialog"><button>Annuler</button></form></header>
+  <div id="igorTargetChoices" class="rpg-group-grid"></div>
+</dialog>
 <main class="app">
 <section class="top">
   <div class="identity">
@@ -341,17 +345,17 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
 <div id="log" class="log"></div>
 </main>
 <script src="igor-data.js"></script>
-<script src="igor-ui.js"></script>
-<script src="igor.js"></script>
+<script src="igor-ui.js?v=igor-1.1"></script>
+<script src="igor.js?v=igor-1.1"></script>
 
 <script src="companion-v3.js?v=4-lot3v2-final"></script><link rel="stylesheet" href="companion-feedback.css?v=audit1"><script src="companion-feedback.js?v=4-lot1-dialogs"></script>
 <script src="companion-api.js?v=5-table-free-1"></script>
 <script src="rpg-visual-types.js?v=2.3"></script>
-<script src="rpg-table-session.js?v=24-turns"></script><script src="rpg-resolution.js?v=5-table-free-1"></script><script src="rpg-connect-icon-registry.js?v=2.3"></script><script src="rpg-reactions.js?v=4-lot1-dialogs"></script><script src="rpg-concentration.js?v=20261014-lot4-final"></script><script src="rpg-player-saves.js?v=24-lot2-shared-blessing"></script>
-<script src="rpg-turn-start.js?v=24-turns"></script><script src="rpg-correction-schema.js?v=4-lot3v2"></script><script src="rpg-corrections.js?v=v5-undo-revision-2"></script><script src="rpg-connect-client.js?v=5-table-free-2"></script><script src="rpg-multi-target.js?v=4-lot1-dialogs"></script><script src="rpg-effective-damage.js?v=4-lot1-dialogs"></script><script src="rpg-multi-target-ui.js?v=4-lot1-dialogs"></script><script src="social-dice.js?v=4-lot1-dialogs"></script><script type="module" src="dice-engine.js?v=4-lot1-dialogs"></script><script src="companion-turnbar.js?v=24-turns"></script>
+<script src="rpg-table-session.js?v=igor-1.1"></script><script src="rpg-resolution.js?v=5-table-free-1"></script><script src="rpg-connect-icon-registry.js?v=2.3"></script><script src="rpg-reactions.js?v=4-lot1-dialogs"></script><script src="rpg-concentration.js?v=20261014-lot4-final"></script><script src="rpg-player-saves.js?v=24-lot2-shared-blessing"></script>
+<script src="rpg-turn-start.js?v=24-turns"></script><script src="rpg-correction-schema.js?v=4-lot3v2"></script><script src="rpg-corrections.js?v=v5-undo-revision-2"></script><script src="rpg-connect-client.js?v=igor-1.1"></script><script src="rpg-multi-target.js?v=4-lot1-dialogs"></script><script src="rpg-effective-damage.js?v=4-lot1-dialogs"></script><script src="rpg-multi-target-ui.js?v=4-lot1-dialogs"></script><script src="social-dice.js?v=4-lot1-dialogs"></script><script type="module" src="dice-engine.js?v=4-lot1-dialogs"></script><script src="companion-turnbar.js?v=igor-1.1"></script>
 <script src="rpg-health.js?v=5-table-free-1"></script>
 <script>window.RPGOpportunityConfig=[{id:'opportunity',label:'Attaque d’opportunité',selector:'#opportunityButton'}];</script><script src="rpg-opportunities.js?v=4-lot1-dialogs"></script><script src="rpg-triggered-effects.js?v=4-lot1-dialogs"></script>
-<script src="mj-journal-model.js?v=4-lot1-dialogs"></script><script src="rpg-undo.js?v=v5-undo-revision-2"></script><script src="rpg-group.js?v=5-table-free-1"></script>
+<script src="mj-journal-model.js?v=4-lot1-dialogs"></script><script src="rpg-undo.js?v=v5-undo-revision-2"></script><script src="rpg-group.js?v=igor-1.1"></script>
 <script src="rpg-resources.js?v=4-lot3v2"></script>
 <script src="rpg-instruction.js?v=4-lot1-dialogs"></script>
 <script src="rpg-weapon-gate.js?v=4-lot1-dialogs"></script>
@@ -367,7 +371,7 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
 <link rel="stylesheet" href="companion-result-card.css?v=2.3">
 <style>:root{--crf-accent:#d6a15f;--crf-damage:#ff9a80;--crf-heal:#79b88a;--crf-panel:#191a1d;--crf-deep:#0b0d10;--crf-line:#8d6235;--crf-text:#f5f1e9;--crf-muted:#a9adb2}</style>
 <script>window.CompanionResultFocusConfig={name:"IGOR DRAGAN",sources:["#ribbon .rb"],labels:["#rtitle"]};</script>
-<script src="companion-result-card.js?v=2.3"></script>
+<script src="companion-result-card.js?v=igor-1.1"></script>
 <script src="./last-stand-visuals.js?v=1"></script>
 </body></html>
 

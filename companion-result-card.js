@@ -161,6 +161,8 @@
       ].filter(Boolean).join(' · '));
       body.appendChild(entry);
     }
+    if(totalDamage>0)body.appendChild(figure(action.potential?'TOTAL À ANNONCER':'TOTAL DÉGÂTS',totalDamage,'damage'));
+    if(action.note)detailLine(body,action.note);
     for(const heal of action.heals||[]){
       if(!Number.isFinite(heal.amount)||heal.amount<0)continue;
       const temp=heal.kind==='temporary',type=temp?'temporary':heal.kind==='regeneration'?'regeneration':heal.kind==='blocked'?'blocked':'healing';

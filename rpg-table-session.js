@@ -1,15 +1,22 @@
 /* Table Libre adapts the existing character, never resolves another actor's action. */
 (()=>{'use strict';const api=window.CompanionAPI,b=window.__CompanionBridge;if(!api||!b)return;
- const key='rpg-table:v5:'+b.id,logKey=key+':journal',copy=x=>JSON.parse(JSON.stringify(x));let saved={mode:'guided',room:'',context:null};let entries=[];
+ const key='rpg-table:v5:'+b.id,logKey=key+':journal',copy=x=>JSON.parse(JSON.stringify(x));let saved={mode:'table-free',room:'',endpoint:'',context:null};let entries=[];
  try{saved={...saved,...JSON.parse(localStorage.getItem(key)||'{}')};entries=JSON.parse(localStorage.getItem(logKey)||'[]')}catch{}
  let starting=false,last=api.getState();const active=()=>saved.mode==='table-free';
  const persist=()=>localStorage.setItem(key,JSON.stringify(saved));
- function accept(mode,room){if(!['guided','table-free'].includes(mode))return false;const changed=saved.mode!==mode||saved.room!==room;saved.mode=mode;saved.room=room;if(changed)saved.context=null;persist();if(active()){b.read().rpgHealthAuthorityActive=false;b.healthRefresh?.();}document.body.classList.toggle('rpg-table-free',active());window.dispatchEvent(new CustomEvent('rpg-table:mode',{detail:{mode,room}}));return true;}
+ if(saved.context)saved.context.stale=true;
+ function accept(mode,room,endpoint){if(!['guided','table-free'].includes(mode))return false;const changed=saved.mode!==mode||saved.room!==room||saved.endpoint!==endpoint;saved.mode=mode;saved.room=room;saved.endpoint=endpoint;if(changed)saved.context=null;persist();if(active()){b.read().rpgHealthAuthorityActive=false;b.healthRefresh?.();}document.body.classList.toggle('rpg-table-free',active());window.dispatchEvent(new CustomEvent('rpg-table:mode',{detail:{mode,room}}));return true;}
  function context(q={}){if(!active())return false;const session=q.session||{};const previous=saved.context;
+  const retired=previous?.retiredEpochs||[];
+  if(q.syncEpoch&&retired.includes(q.syncEpoch))return false;
+  if(q.syncEpoch&&previous?.syncEpoch&&previous.syncEpoch!==q.syncEpoch){
+   retired.push(previous.syncEpoch);
+   if(retired.length>12)retired.shift();
+  }
   if(previous?.syncEpoch===q.syncEpoch&&q.groupRevision&&previous.groupRevision>q.groupRevision)return false;
   const before=previous?.session;
   if(q.session&&session.syncEpoch===before?.syncEpoch&&session.sessionRevision<before?.sessionRevision)return false;
-  saved.context={...previous,...q,session:q.session?session:before,stale:q.session?false:previous?.stale??true};persist();
+  saved.context={...previous,...q,retiredEpochs:retired,session:q.session?session:before,stale:q.session?false:previous?.stale??true};persist();
   window.RPGResolution?.shadow(q);window.RPGGroup?.update(q);
   const groupWasVisible=document.body.classList.contains('rpg-group-visible');const canonical=saved.context.session;if(q.session&&canonical?.phase==='fight'&&canonical.activeParticipantId&&canonical.combatId){starting=true;try{window.RPGTurnStart?.apply(canonical);if(!canonical.markerOnly)b.combatTurn?.({...canonical,session:canonical})}finally{starting=false;}if(groupWasVisible)window.RPGGroupView?.open();}
   window.dispatchEvent(new CustomEvent('rpg-table:context'));return true;
@@ -32,30 +39,35 @@
  });
  function toggleReaction(){const value=api.getState().turn.reaction!==true;window.RPGReactions?.setAvailable(value);return value;}
  document.body.classList.toggle('rpg-table-free',active());
- window.RPGTable={active,accept,context,disconnected,toggleReaction,localEnded:()=>!!b.read().rpgLocalTurnEnded,starting:()=>starting,getContext:()=>active()?copy(saved.context):null,entries:()=>copy(entries),append};
+ function runTurnUpdate(update){
+  starting=true;
+  try{return update();}finally{starting=false;}
+ }
+ function turnControl(){
+  const session=saved.context?.session;
+  const shared=!!(window.RPGConnect?.getStatus().connected&&!saved.context?.stale&&session?.phase==='fight');
+  const mine=shared&&session.activeCharacterId===b.id&&(session.summonActor||'owner')==='owner';
+  return {shared,mine,session};
+ }
+ window.RPGTable={active,accept,context,disconnected,toggleReaction,turnControl,runTurnUpdate,localEnded:()=>!!b.read().rpgLocalTurnEnded,starting:()=>starting,getContext:()=>active()?copy(saved.context):null,entries:()=>copy(entries),append};
  // Manual control remains available even for an exceptional reaction authorised orally.
  window.addEventListener('click',e=>{
   if(!active())return;
-  const local=e.target.closest('#cc-turnbar-standard .cc-turn-local');
   const end=e.target.closest('#cc-turnbar-standard .cc-turn-next');
   const reaction=e.target.closest('#cc-turnbar-standard .cc-turn-reaction');
-  if(!local&&!end&&!reaction)return;
+  if(!end&&!reaction)return;
   e.preventDefault();e.stopImmediatePropagation();
-  if(reaction){toggleReaction();return;}
-  const state=b.read();
-  if(local){
-   state.rpgLocalTurnEnded=false;
-   starting=true;try{api.nextTurn()}finally{starting=false;}
-  }else if(!state.rpgLocalTurnEnded){
-   state.rpgLocalTurnEnded=true;b.healthRefresh?.();
-   const session=saved.context?.session;
-   if(!saved.context?.stale&&!session?.markerOnly&&session?.activeCharacterId===b.id&&
-      (session.summonActor||'owner')==='owner'&&window.RPGConnect?.getStatus().connected){
-    const stamp=JSON.stringify([session.combatId,session.activeParticipantId,session.turnStartRevision]);
-    if(state.rpgLastTurnEnd!==stamp){
-     state.rpgLastTurnEnd=stamp;b.healthRefresh?.();
-     api.emitLocal('turn:end-request',{round:session.round,participantId:session.activeParticipantId,turnStartRevision:session.turnStartRevision});
-    }
+  if(reaction){if(!api.getState().turn.actionsBlocked&&!b.pending?.())toggleReaction();return;}
+  if(b.pending?.())return;
+  const state=b.read(),{shared,mine,session}=turnControl();
+  if(!shared){state.rpgLocalTurnEnded=false;runTurnUpdate(api.nextTurn);}
+  else if(mine&&!state.rpgLocalTurnEnded){
+   const stamp=JSON.stringify([saved.endpoint,saved.room,session.combatId,session.activeParticipantId,session.turnStartRevision]);
+   if(state.rpgLastTurnEnd!==stamp){
+    state.rpgLocalTurnEnded=true;
+    state.rpgLastTurnEnd=stamp;
+    b.healthRefresh?.();
+    api.emitLocal('turn:end-request',{round:session.round,participantId:session.activeParticipantId,turnStartRevision:session.turnStartRevision});
    }
   }
   window.dispatchEvent(new CustomEvent('rpg-table:context'));

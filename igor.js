@@ -47,7 +47,16 @@ function attackBlocked(weapon) {
   return '';
 }
 
+function cannotAct() {
+  const conditions = (state.rpgTableConditions || []).map(name =>
+    name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  );
+  return state.hp <= 0 || !!window.RPGCombatEffectsClient?.context()?.actionsBlocked ||
+    conditions.some(name => /^(inconscient|incapacite|incapable d.agir|neutralise|paralyse|petrifie|etourdi|mort)$/.test(name));
+}
+
 function canUseAction() {
+  if (cannotAct()) return false;
   return !state.used.action && !(state.actionUsed.includes('Attaquer') && state.attacksLeft > 0) || state.extraAction;
 }
 
@@ -72,6 +81,7 @@ function markAction(label) {
 }
 
 function spendAttack() {
+  if (cannotAct()) return false;
   if (state.attacksLeft <= 0) {
     if (!state.extraAction) return false;
     state.extraAction = false;
@@ -119,8 +129,8 @@ function renderSignature() {
   $('attacksLeft').textContent = state.attacksLeft;
   $('attacksText').textContent = remaining + (remaining === 1 ? ' frappe disponible' : ' frappes disponibles');
   $('attackButton').firstChild.textContent = 'Attaquer · ' + weapon.name + ' ';
-  $('attackButton').disabled = !!(pendingHit || !remaining || attackBlocked(weapon));
-  $('opportunityButton').disabled = !!(state.used.reaction || pendingHit || attackBlocked(weaponProfile(state.weapon, true)));
+  $('attackButton').disabled = !!(pendingHit || cannotAct() || !remaining || attackBlocked(weapon));
+  $('opportunityButton').disabled = !!(state.used.reaction || pendingHit || cannotAct() || attackBlocked(weaponProfile(state.weapon, true)));
 }
 
 function render() {
@@ -134,11 +144,14 @@ function render() {
   $('turnDmg').textContent = state.turnDamage + ' dégâts';
   $('log').textContent = state.log.join('\n');
   document.querySelectorAll('[data-rollmode]').forEach(button => button.classList.toggle('on', button.dataset.rollmode === state.rollMode));
+  const blocked = cannotAct();
   for (const [kind, id] of [['action', 'ecoAction'], ['bonus', 'ecoBonus'], ['reaction', 'ecoReaction']]) {
     const cell = $(id);
-    cell.classList.toggle('used', state.used[kind] && !(kind === 'action' && state.extraAction));
-    const label = kind === 'action' && state.extraAction ? '+1 action · Fougue' : state[kind + 'Used'];
-    cell.querySelector('span').textContent = label || (state.used[kind] ? 'utilisée' : 'libre');
+    const available = !state.used[kind] || (kind === 'action' && state.extraAction);
+    const surge = kind === 'action' && state.extraAction;
+    cell.classList.toggle('used', blocked || !available);
+    const label = available ? (surge ? '+1 action · Fougue' : 'Disponible') : state[kind + 'Used'] || 'Utilisée';
+    cell.querySelector('span').textContent = blocked ? 'Bloquée' : label;
   }
   $('shieldButton').textContent = (state.shield ? 'Retirer' : 'Équiper') + ' l’écu · action';
   $('shieldButton').disabled = !canUseAction() || !!pendingHit;
@@ -150,7 +163,7 @@ function render() {
   $('bannerToggle').textContent = (state.bannerOpen ? 'Replier' : 'Déployer') + ' · action';
   $('bannerToggle').disabled = !canUseAction() || !!pendingHit;
   for (const [key, id] of [['courage', 'courageButton'], ['ward', 'wardButton']]) {
-    $(id).disabled = !state.bannerOpen || !state[key] || state.used.bonus || !!pendingHit;
+    $(id).disabled = !state.bannerOpen || !state[key] || state.used.bonus || !!pendingHit || cannotAct();
   }
   const attacks = state.attacksLeft || state.extraAction;
   const buttons = {
@@ -162,14 +175,14 @@ function render() {
     presence: [!!state.sup && !pendingHit, state.sup + ' d8'],
   };
   for (const [key, [available, charge]] of Object.entries(buttons)) {
-    $('quick-' + key).disabled = !available;
+    $('quick-' + key).disabled = !available || (key !== 'presence' && cannotAct());
     const node = $('quick-' + key + '-charge');
     if (node.textContent !== charge) node.textContent = charge;
   }
   $('surgeValue').textContent = state.surge ? '1 / 1' : 'UTILISÉ';
   $('secondValue').textContent = state.second ? '1 / 1' : 'UTILISÉ';
-  $('surgeTop').disabled = !buttons.surge[0];
-  $('second').disabled = !buttons.second[0];
+  $('surgeTop').disabled = !buttons.surge[0] || cannotAct();
+  $('second').disabled = !buttons.second[0] || cannotAct();
   $('hdValue').textContent = state.hitDice + ' d10';
   $('javelinValue').textContent = state.javelins + ' / 4';
   $('supPips').replaceChildren(...Array.from({ length: SUP_MAX }, (_, i) => {
@@ -203,22 +216,30 @@ function rollD20(weapon = false) {
   return { natural: mode === 'adv' ? Math.max(...rolls) : Math.min(...rolls), dice: rolls, mode };
 }
 
-function attackRoll(weapon, { reaction = '', haste = false } = {}) {
-  if (pendingHit || window.RPGCombatEffectsClient?.context()?.actionsBlocked) return false;
+function attackRoll(weapon, { reaction = '', haste = false, targetChosen = false } = {}) {
+  if (pendingHit || cannotAct()) return false;
+  if (reaction ? state.used.reaction : !haste && !state.attacksLeft && !state.extraAction) return false;
   const status = window.RPGConnect?.getStatus?.();
   const controlled = !!status?.controlled;
-  if (controlled && !status.target) {
-    window.RPGConnect.openTargetPicker?.();
-    return false;
-  }
+  const target = status?.connected ? status.target : null;
 
   const reason = attackBlocked(weapon);
   if (reason) { ribbon(weapon.name, reason); return false; }
   const maneuver = $('manSelect').value;
   if (maneuver && !state.sup) { ribbon('Manœuvre', 'Aucun dé de supériorité disponible.'); return false; }
 
+  const manual = $('manualRoll').value;
+  if (manual !== '' && (!Number.isInteger(Number(manual)) || Number(manual) < 1 || Number(manual) > 20)) {
+    ribbon(weapon.name, 'Le d20 doit être un entier de 1 à 20.');
+    return false;
+  }
+  if (!target && !targetChosen && status?.connected && (controlled || window.RPGConnect.getTargets().length)) {
+    chooseAttackTarget(() => attackRoll(weaponProfile(weapon.key, !!reaction), { reaction, haste, targetChosen: true }), !controlled);
+    return false;
+  }
+  if (controlled && !target) return false;
+
   if (reaction) {
-    if (state.used.reaction) return false;
     state.used.reaction = true;
     state.reactionUsed = reaction === 'instruction' ? 'Frappe du commandant' : 'Attaque d’opportunité';
   } else if (!haste && !spendAttack()) return false;
@@ -229,20 +250,21 @@ function attackRoll(weapon, { reaction = '', haste = false } = {}) {
   const bless = window.RPGPlayerSaves?.takeAttackBless?.() || 0;
   const attack = { dice: rolls, mode, bonus: ATTACK_BONUS, extra: bless, total: natural + ATTACK_BONUS + bless, critical: natural === 20 };
   const attackDetail = 'd20 ' + rolls.join(' / ') + ' + 8' + (bless ? ' + ' + bless + ' (Bénédiction)' : '');
-  const title = weapon.name;
+  const title = weapon.name + (target ? ' → ' + target.name : '');
   const onMiss = () => showAttack({ eventId, title: title + ' · RATÉ', attack }, attackDetail + ' = ' + attack.total);
-  const onHit = () => resolveWeaponHit({ weapon, maneuver, attack, eventId, controlled });
-  if (natural === 1) {
-    if (controlled) {
-      CompanionAPI.emitLocal('attack:rolled', { attackKind: 'weapon', attackId: eventId, name: title, total: attack.total, nat: 1 }, eventId + ':rolled');
-      CompanionAPI.emitLocal('attack:miss', { attackId: eventId, automatic: true }, eventId + ':miss');
-    }
-    onMiss();
-  } else if (natural === 20 && !controlled) {
-    onHit();
+  const onHit = () => resolveWeaponHit({ weapon, maneuver, attack, eventId, controlled, target });
+  if (natural === 1 || (natural === 20 && !controlled)) {
+    window.CompanionAPI?.emitLocal('attack:rolled', {
+      attackKind: 'weapon', attackId: eventId, name: title, total: attack.total, nat: natural,
+      dice: rolls, mode, detail: attackDetail, crit: attack.critical, targetId: target?.id,
+    }, eventId + ':rolled');
+    if (natural === 1) {
+      window.CompanionAPI?.emitLocal('attack:miss', { attackId: eventId, automatic: true }, eventId + ':miss');
+      onMiss();
+    } else onHit();
   } else {
     askHit(title, attack.total, attackDetail, onHit, onMiss, natural, eventId);
-    Object.assign(pendingHit, { dice: rolls, modeOfRoll: mode, blessRoll: bless });
+    Object.assign(pendingHit, { dice: rolls, modeOfRoll: mode, blessRoll: bless, target });
   }
   render();
   return true;
@@ -254,7 +276,7 @@ function showAttack(result, text) {
   render();
 }
 
-function resolveWeaponHit({ weapon, maneuver, attack, eventId, controlled }) {
+function resolveWeaponHit({ weapon, maneuver, attack, eventId, controlled, target }) {
   // Lock the attack and its dice before sending its hit and typed damage events.
   const count = attack.critical ? 2 : 1;
   const roll = dice(count, weapon.die);
@@ -272,23 +294,23 @@ function resolveWeaponHit({ weapon, maneuver, attack, eventId, controlled }) {
       : 'Attaque de manœuvre · un allié peut se déplacer de la moitié de sa vitesse avec sa réaction, sans opportunité de la cible.';
   }
   state.turnDamage += total;
-  if (controlled) {
-    window.CompanionAPI.sync();
-    queueMicrotask(() => {
-      window.CompanionAPI.emitLocal('attack:damage', { attackId: eventId, amount: total, components: [{ amount: total, type: weapon.type }] }, eventId + ':damage');
-      if (maneuver === 'trip' && note) {
-        window.RPGConnect?.requestSave?.({
-          ability: 'FOR', dc: 16, source: 'Renversement', attackId: eventId,
-          condition: { name: 'À terre', durationType: 'indefinite', source: 'Renversement' },
-        });
-      }
-    });
-  }
-  const title = weapon.name + (attack.critical ? ' · CRITIQUE' : ' · TOUCHÉ');
+  window.CompanionAPI?.sync();
+  queueMicrotask(() => {
+    window.CompanionAPI?.emitLocal('attack:damage', {
+      attackId: eventId, amount: total, targetId: target?.id,
+      components: damages.map(({ amount, type }) => ({ amount, type })),
+    }, eventId + ':damage');
+    if (controlled && maneuver === 'trip' && note) {
+      window.RPGConnect?.requestSave?.({
+        ability: 'FOR', dc: 16, source: 'Renversement', attackId: eventId, targetId: target?.id,
+        condition: { name: 'À terre', durationType: 'indefinite', source: 'Renversement' },
+      });
+    }
+  });
+  const title = weapon.name + (target ? ' → ' + target.name : '') + (attack.critical ? ' · CRITIQUE' : ' · TOUCHÉ');
   const text = total + ' dégâts ' + weapon.type + (note ? '\n' + note : '');
   triggerFX(attack.critical ? 'crit' : maneuver === 'trip' && note ? 'trip' : 'strike');
   showAttack({ eventId, title, attack, damages, potential: true, note }, text);
-  if (note) ribbon(maneuver === 'trip' ? 'Renversement' : 'Attaque de manœuvre', note);
 }
 
 function startAttack() { return attackRoll(weaponProfile()); }
@@ -315,7 +337,7 @@ function recoverJavelin() {
 }
 
 function actionSurge() {
-  if (!state.surge || pendingHit) return;
+  if (!state.surge || pendingHit || cannotAct()) return;
   state.surge = 0;
   state.extraAction = true;
   triggerFX('surge');
@@ -335,7 +357,7 @@ function report(title, text) {
 }
 
 async function secondWind() {
-  if (!state.second || state.used.bonus || pendingHit) return;
+  if (!state.second || state.used.bonus || pendingHit || cannotAct()) return;
   const spend = () => {
     state.second = 0;
     state.used.bonus = true;
@@ -344,7 +366,7 @@ async function secondWind() {
   if (window.RPGHealth?.authoritative()) {
     if (!RPGHealth.online() || RPGHealth.busy()) return ribbon('Second souffle', 'Encounter indisponible.');
     const targets = await RPGHealth.choose({ self: true });
-    if (targets.length && state.second && !state.used.bonus && !pendingHit) {
+    if (targets.length && state.second && !state.used.bonus && !pendingHit && !cannotAct()) {
       const amount = rnd(10) + 8;
       if (RPGHealth.perform({ source: 'Second souffle', amount, targetIds: targets }, spend)) render();
     }
@@ -360,7 +382,7 @@ async function secondWind() {
 
 let issuingOrder = false;
 async function commandersStrike() {
-  if (!state.sup || state.used.bonus || pendingHit || (!state.attacksLeft && !state.extraAction) || issuingOrder) return;
+  if (cannotAct() || !state.sup || state.used.bonus || pendingHit || (!state.attacksLeft && !state.extraAction) || issuingOrder) return;
   const controlled = !!window.RPGConnect?.getStatus()?.controlled;
   issuingOrder = true;
   try {
@@ -372,7 +394,7 @@ async function commandersStrike() {
       });
       if (!ids.length) return;
     }
-    if (!state.sup || state.used.bonus || pendingHit) return;
+    if (cannotAct() || !state.sup || state.used.bonus || pendingHit) return;
     const before = structuredClone(state);
     if (!spendAttack()) return;
     const die = spendSup();
@@ -406,9 +428,9 @@ function shove() {
 }
 
 function protectiveExchange() {
-  if (!state.sup || !state.rpgMovementAvailable || state.rpgMovementRemaining < 1.5 || pendingHit) return;
+  if (cannotAct() || !state.sup || !state.rpgMovementAvailable || state.rpgMovementRemaining < 1.5 || pendingHit) return;
   const apply = self => {
-    if (!state.sup || !state.rpgMovementAvailable || state.rpgMovementRemaining < 1.5 || pendingHit) return;
+    if (cannotAct() || !state.sup || !state.rpgMovementAvailable || state.rpgMovementRemaining < 1.5 || pendingHit) return;
     const die = spendSup();
     state.rpgMovementRemaining -= 1.5;
     state.rpgMovementAvailable = state.rpgMovementRemaining > 0;
@@ -446,7 +468,7 @@ function toggleBanner() {
 }
 
 function invokeBanner(key) {
-  if (!state.bannerOpen || !state[key] || state.used.bonus || pendingHit) return;
+  if (cannotAct() || !state.bannerOpen || !state[key] || state.used.bonus || pendingHit) return;
   const power = BANNER_POWERS[key];
   state[key] = 0;
   state[key + 'Until'] = state.turn + power.duration;
@@ -493,8 +515,10 @@ function cancelPending() {
 }
 
 function nextTurn() {
-  if (pendingHit) return ribbon('Fin du tour', 'Résous d’abord l’attaque en cours.');
+  if (pendingHit && !window.RPGTable?.starting()) return ribbon('Fin du tour', 'Résous d’abord l’attaque en cours.');
+  if (pendingHit) cancelPending();
   closeRibbon();
+  window.CompanionResultFocus?.hide();
   state.turn++;
   state.round++;
   state.turnDamage = 0;
@@ -508,6 +532,7 @@ function resetCombatState() {
     if (state[key] !== null) state[key] = Math.max(0, state[key] - state.turn) + 1;
   }
   state.turn = state.round = 1;
+  state.rpgLocalTurnEnded = false;
   state.turnDamage = 0;
   resetEconomy();
   render();
@@ -590,6 +615,12 @@ window.__CompanionBridge = {
   id: 'igor', name: 'Igor Dragan', maxHp: MAXHP,
   read: () => state, healthRefresh: render,
   initiative: s => ({ bonus: 0, mode: s.bladeCarried ? 'adv' : 'normal' }),
+  economy: s => ({...s.used,
+    action: cannotAct() || (s.used.action && !s.extraAction),
+    bonus: cannotAct() || s.used.bonus,
+    reaction: cannotAct() || s.used.reaction,
+    move: cannotAct() || !s.rpgMovementAvailable,
+  }),
   ac: s => (s.shield ? 22 : 19) + s.protectBonus, baseAc: s => s.shield ? 22 : 19,
   localAcBonus: s => s.protectBonus,
   inventory: () => window.CompanionV3?.getItems?.() || [],

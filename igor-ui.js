@@ -116,3 +116,48 @@ function switchCombatSubtab(id){document.querySelectorAll('[data-combat-subtab]'
 document.querySelectorAll('[data-combat-subtab]').forEach(b=>b.onclick=()=>switchCombatSubtab(b.dataset.combatSubtab));
 $('incomingDamage').oninput=updateDamagePreview;
 $('tempHpInput').oninput=e=>{state.tempHp=Math.max(0,Math.floor(Number(e.target.value)||0));state.tempSource=state.tempHp?'Manuel':'';saveState();updateDamagePreview();let s=$('tempHpSource');if(s)s.textContent=state.tempHp?'Manuel':'aucun';};
+
+function chooseAttackTarget(onChoose, allowAnnounced) {
+  const dialog = $('igorTargetPicker');
+  if (dialog.open) return;
+  const list = $('igorTargetChoices');
+  const targets = window.RPGConnect.getTargets();
+  const selected = RPGConnect.getStatus().target;
+  list.replaceChildren();
+  function addChoice(label, target = null) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(!!target && target.id === selected?.id));
+    const details = target ? [
+      target.boss ? 'Boss' : '',
+      ...target.conditions.map(condition => condition.name),
+      Number.isFinite(target.healthGauge) ? 'Santé ' + target.healthGauge + ' %' : '',
+    ].filter(Boolean) : [];
+    if (details.length) {
+      const summary = document.createElement('small');
+      summary.textContent = details.join(' · ');
+      button.append(document.createElement('br'), summary);
+    }
+    button.onclick = () => {
+      if (!RPGConnect.selectTarget(target?.id ?? null)) {
+        dialog.close();
+        ribbon('Cible', 'Cette cible a quitté le combat.');
+        return;
+      }
+      dialog.close();
+      onChoose();
+    };
+    list.append(button);
+  }
+  targets.forEach((target, index) => {
+    const duplicate = targets.filter(other => other.name === target.name).length > 1;
+    addChoice(duplicate ? target.name + ' · ' + (index + 1) : target.name, target);
+  });
+  if (allowAnnounced) addChoice('Cible annoncée à la table');
+  if (!list.childElementCount) {
+    ribbon('Cible', 'Aucune cible disponible dans Encounter.');
+    return;
+  }
+  dialog.showModal();
+}

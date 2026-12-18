@@ -15,6 +15,7 @@ configs.igor=configs.brackmard;
 const get=(s)=>s?$(s):null;
 function statusFrom(el,fallback='Disponible'){
  if(!el)return fallback;
+ if(el.querySelector('span')?.textContent==='Bloquée')return 'Bloquée';
  if(el.classList.contains('used'))return 'Utilisée';
  if(el.classList.contains('free'))return 'Disponible';
  const small=el.querySelector('small,span');let s=txt(small);
@@ -38,10 +39,9 @@ function boot(){
  const damage=cell('cc-turn-damage','💥','0 dégâts','ce tour');
  const conc=cell('cc-turn-conc','◐','Concentration','—');
  const next=cell('cc-turn-next','›','Suivant','');
- const local=cell('cc-turn-local','↻','Nouveau tour local','');local.hidden=true;
  const short=cell('cc-turn-rest','☕','Court','');
  const long=cell('cc-turn-rest','☾','Long','');
- [round,action,bonus,reaction,move,damage,conc,next,local,short,long].forEach(x=>bar.appendChild(x));
+ [round,action,bonus,reaction,move,damage,conc,next,short,long].forEach(x=>bar.appendChild(x));
  nativeBar.parentNode.insertBefore(bar,nativeBar);
  document.body.classList.add('cc-turnbar-ready');
  try{
@@ -67,12 +67,13 @@ function boot(){
    let d=txt(get(cfg.damage)).replace(/\s*dégâts?.*$/i,'');setText(damage.querySelector('.cc-turn-label'),(d||'0')+' dégâts');
    const cEl=get(cfg.conc),ct=txt(get(cfg.concText))||(cEl?txt(cEl.querySelector('b')):'')||'—';setText(conc.querySelector('.cc-turn-state'),ct);conc.classList.toggle('is-active',!/aucune|—|none/i.test(ct));
    const table=window.RPGTable?.active();
-   local.hidden=!table;
-   next.disabled=!!(table&&window.RPGTable.localEnded());
-   setText(next.querySelector('.cc-turn-label'),table?(next.disabled?'Tour terminé':'Fin de tour'):'Suivant');
+   const control=table&&window.RPGTable.turnControl();
+   const ended=control?.shared&&control.mine&&window.RPGTable.localEnded();
+   next.disabled=!!(window.__CompanionBridge?.pending?.()||(control?.shared&&(!control.mine||ended)));
+   setText(next.querySelector('.cc-turn-label'),control?.shared?(ended?'Tour terminé':control.mine?'Fin du tour':'Tour du groupe'):'Tour suivant');
    const n=get(cfg.next);if(n){const label=txt(n);setText(next.querySelector('.cc-turn-state'),/spectre/i.test(label)?label.replace(/^↻\s*/,''):'')}
  }
- const mo=new MutationObserver(mutations=>{if(mutations.every(m=>bar.contains(m.target)))return;sync()});mo.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','disabled']});sync();
+ const mo=new MutationObserver(mutations=>{if(mutations.every(m=>bar.contains(m.target)))return;sync()});mo.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','disabled']});window.addEventListener('rpg-table:context',sync);window.addEventListener('rpg-table:mode',sync);sync();window.RPGGroupView?.refresh();
  function rpgVisibility(){
    const strip=$('#rpg-state-strip');if(!strip)return;
    const banner=$('.rpg-session-banner'), networkStatus=$('.rpg-connect-status');

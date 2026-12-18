@@ -10,3 +10,49 @@
 #bannerState { white-space: pre-line; }
 
 nav.tabs > .rpg-connect-launch { margin-left: auto; }
+
+#igorTargetChoices button { min-height: 44px; margin: 0; }
+#igorTargetPicker header { background: transparent; padding: 0 0 .75rem; }
+@media (min-width: 700px) {
+  body.rpg-table-free #cc-turnbar-standard {
+    grid-template-columns: repeat(6, minmax(40px, 1fr)) minmax(66px, 1.25fr) minmax(86px, 1.2fr) 52px 52px;
+  }
+}
+
+#rpg-target-dock,
+nav.tabs .rpg-session-banner[data-resolution-ribbon] {
+  position: static;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 23%;
+  margin: 0;
+  transform: none;
+}
+#rpg-target-dock[hidden],
+nav.tabs .rpg-session-banner[data-tone="offline"],
+nav.tabs .rpg-session-banner > span {
+  display: none;
+}
+#rpg-target-dock { padding: 0; border: 0; background: transparent; }
+#rpg-target-dock button {
+  max-width: 100%;
+  min-height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+nav.tabs .rpg-session-banner[data-resolution-ribbon] {
+  padding: .3rem .55rem;
+  text-align: left;
+}
+nav.tabs .rpg-session-banner [data-session-title],
+nav.tabs .rpg-session-banner [data-session-detail] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#companion-result-focus .crf-figures > .crf-dice-detail { grid-column: 1 / -1; }
+#igorTargetChoices button[aria-pressed="true"] { border-color: #F5C542; }
+#igorTargetChoices small { color: #b8cad6; }
