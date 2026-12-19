@@ -1,0 +1,29 @@
+/* RPG Connect — UI polish: keep the V1.1 rules and native controls. */
+@media(min-width:768px) and (orientation:landscape){
+  /* .card normally spans four columns of a 12-column grid. Do not
+     inherit that span inside the dedicated two-column maneuver grid. */
+  #combat [data-combat-pane="maneuvers"] .maneuver-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  #combat [data-combat-pane="maneuvers"] .maneuver-grid>.card{grid-column:auto;min-width:0;display:flex;flex-direction:column;gap:6px;}
+  #combat [data-combat-pane="maneuvers"] .maneuver-grid>.card h2{font-size:1.15rem;margin:0;}
+  #combat [data-combat-pane="maneuvers"] .maneuver-grid>.card p{margin:0;line-height:1.45;}
+  #combat [data-combat-pane="maneuvers"] .maneuver-grid>.card .ability{align-self:flex-start;margin-top:auto;min-height:44px;}
+  .app #cc-turnbar-standard .cc-turn-label{font-size:11px;}
+  .app #cc-turnbar-standard .cc-turn-state{font-size:10px;opacity:.88;}
+  .app #cc-turnbar-standard .cc-turn-rest .cc-turn-label{font-size:10px;}
+  .app nav.tabs>button:not([hidden]),.app nav.tabs .rpg-group-launch{min-height:44px!important;}
+  .app #combat .combat-subtab{min-height:44px!important;font-size:12px!important;}
+  .app #combat .combat-ability-button{min-height:44px!important;}
+  .app #combat .ability-name{font-size:12px!important;}
+  .app #combat .ability-note{font-size:10px!important;line-height:1.3!important;}
+  .app #combat #shieldButton,.app #combat #weaponSelect,.app #combat #manSelect,.app #combat .preview-modes button{min-height:44px!important;}
+  .app .vitals .hp-actions button{min-height:44px!important;min-width:44px!important;font-size:11px!important;padding:4px!important;}
+  .app .vitals .hp-actions{flex-wrap:wrap;}
+  /* Recover vertical area from decorative spacing rather than controls. */
+  .app #combat .signature-preview{padding:10px 12px!important;}
+  .app #combat .weapon-metrics{margin-top:6px!important;}
+  .app #combat .strike-prepare{margin-top:7px!important;}
+  .app #combat .attack-area{margin-top:8px!important;padding-top:7px!important;}
+  .app #combat .combat-ability{padding:2px 0!important;}
+  .app #combat .combat-abilities{gap:3px!important;}
+}
+.app button:focus-visible,.app select:focus-visible,.app input:focus-visible {outline:2px solid #f5ead8;outline-offset:2px;}
