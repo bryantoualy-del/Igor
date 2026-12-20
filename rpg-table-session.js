@@ -24,6 +24,7 @@
  function disconnected(){if(saved.context){saved.context.stale=true;persist();}window.dispatchEvent(new CustomEvent('rpg-table:context'));}
  function append(id,action,text,kind='turn',extra={}){if(entries.some(x=>x.id===id))return;const c=saved.context,s=c?.session||{};entries.push({id,actor:b.name,action,text,kind,local:true,combatId:s.combatId||'local',round:s.round||api.getState().turn.round,turn:c?.stale?null:s.turnIndex||null,turnName:c?.stale?null:s.activeName||null,stage:extra.manual?'Correction manuelle':'Calcul local',...extra});entries=entries.slice(-1000);localStorage.setItem(logKey,JSON.stringify(entries));}
  api.subscribe(e=>{const state=api.getState();if(!active()){last=state;return;}const p=e.payload||{};
+  if(p.manualCorrection){if(e.type==='state:changed')last=state;return;}
   if(e.type==='attack:rolled')append(e.id,p.name||'Attaque','Jet calculé : '+(p.total??p.roll??'—')+(p.detail?' · '+p.detail:''),'attack',{roll:p.total??p.roll});
   else if(e.type==='attack:damage')append(e.id,'Dégâts calculés',(p.amount??p.damage??0)+' dégâts calculés · application à confirmer à la table','damage',{damage:p.amount??p.damage});
   else if(e.type==='attack:miss')append(e.id,'Attaque','Raté annoncé localement','miss');

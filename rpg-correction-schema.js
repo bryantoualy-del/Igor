@@ -13,7 +13,7 @@
  zephyr:{layOnHands:['lay',50],channel:['channel',1],arrows:['arrows',3],binahChromatic:['binahChromatic',3],binahWall:['binahWall',1],sense:['sense',5],decree:['decree',1],anchor:['anchor',1]}};
  const slotMax={samoth:{1:4,2:3,3:3,4:3,5:2},zephyr:{1:4,2:3,3:2}};
  function descriptors(id){const out=[{key:'hp',label:'Points de vie',min:0,max:100000},{key:'tempHp',label:'PV temporaires',min:0,max:100000},{key:'baseAc',label:'CA de base',min:0,max:100},{key:'acAdjustment',label:'Ajustement temporaire de CA',min:-50,max:50},{key:'action',label:'Action',kind:'bool'},{key:'bonus',label:'Action bonus',kind:'bool'},{key:'reaction',label:'Réaction',kind:'bool'},{key:'movement',label:'Mouvement disponible',kind:'bool'},{key:'movementRemaining',label:'Mouvement restant (m)',min:0,max:1000,decimal:true}];
- for(const [key,[path,max,kind]]of Object.entries(maps[id]||{}))out.push({key,label:labels[key]||key,path:path.split('.'),min:0,max,kind,...(key==='psiDie'?{choices:[0,4,6,8]}:key==='voltoStored'?{choices:[0,3,4,5]}:{})});
+ for(const [key,[path,max,kind]]of Object.entries(maps[id]||{}))out.push({key,label:labels[key]||key,path:path.split('.'),min:0,max:id==='igor'&&root.IgorMRC?.own()?root.IgorMRC.getPool(path).max:max,kind,...(key==='psiDie'?{choices:[0,4,6,8]}:key==='voltoStored'?{choices:[0,3,4,5]}:{})});
  for(const [level,max]of Object.entries(slotMax[id]||{}))out.push({key:'slot'+level,label:'Emplacements de niveau '+level,path:['slots',level],min:0,max});
  return out;}
  function valid(id,key,value){const d=descriptors(id).find(x=>x.key===key);return !!d&&(!d.choices||d.choices.includes(value))&&(d.kind==='bool'?typeof value==='boolean':Number.isFinite(value)&&(d.decimal||Number.isSafeInteger(value))&&value>=d.min&&value<=d.max);}

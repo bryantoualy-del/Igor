@@ -7,6 +7,11 @@ const SUP_MAX = 5;
 const SUP_DIE = 8;
 const ATTACK_BONUS = 8;
 const STRENGTH = 5;
+const IGOR_POOL_DEFAULTS = Object.freeze({sup:SUP_MAX,surge:1,second:1,hitDice:MAX_DICE,javelins:4,courage:1,ward:1});
+function igorPoolMax(key) {
+  const max=state.mrcMax?.[key];
+  return Number.isSafeInteger(max)&&max>=0&&max<=9999?max:IGOR_POOL_DEFAULTS[key];
+}
 
 let state = {
   hp: MAXHP, maxHp: MAXHP, tempHp: 0, tempSource: '',
@@ -19,6 +24,7 @@ let state = {
   rpgMovementRemaining: SPEED, rpgMovementAvailable: true,
   bannerOpen: false, courage: 1, ward: 1, courageUntil: null, wardUntil: null,
   protectUntil: null, protectBonus: 0, dodging: false, speechUsed: false,
+  mrcMax: {...IGOR_POOL_DEFAULTS}, mrcCustom: [], mrcConditionUntil: {}, mrcVersion: 1,
   log: [],
 };
 
@@ -26,7 +32,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved) {
     if (!saved.used || !Number.isFinite(saved.hp) || !Array.isArray(saved.log)) throw Error('Sauvegarde incompatible');
-    state = { ...state, ...saved, used: { ...state.used, ...saved.used } };
+    state = { ...state, ...saved, used: { ...state.used, ...saved.used }, mrcMax: {...IGOR_POOL_DEFAULTS,...(saved.mrcMax||{})}, mrcCustom: Array.isArray(saved.mrcCustom)?saved.mrcCustom:[] };
   }
 } catch {
   CompanionStorage.block(KEY);
@@ -124,7 +130,7 @@ function renderSignature() {
     }
   } else acDisplay.textContent = ac;
   $('speedValue').textContent = (window.RPGCombatEffectsClient?.context()?.actionsBlocked ? 0 : SPEED * (window.RPGCombatEffectsClient?.context()?.speedMultiplier || 1)) + ' m';
-  $('signatureStrikePips').innerHTML = Array.from({ length: Math.max(remaining, state.attacksMax) }, (_, i) => '<i' + (i < remaining ? '' : ' class="spent"') + '></i>').join('');
+  $('signatureStrikePips').innerHTML = Array.from({ length: Math.min(20,Math.max(remaining, state.attacksMax)) }, (_, i) => '<i' + (i < remaining ? '' : ' class="spent"') + '></i>').join('');
   $('signatureSupCount').textContent = state.sup;
   $('attacksLeft').textContent = state.attacksLeft;
   $('attacksText').textContent = remaining + (remaining === 1 ? ' frappe disponible' : ' frappes disponibles');
@@ -167,8 +173,8 @@ function render() {
   }
   const attacks = state.attacksLeft || state.extraAction;
   const buttons = {
-    surge: [!!state.surge && !pendingHit, state.surge + ' / 1'],
-    second: [!!state.second && !state.used.bonus && !pendingHit, state.second + ' / 1'],
+    surge: [!!state.surge && !state.extraAction && !pendingHit, state.surge + ' / ' + igorPoolMax('surge')],
+    second: [!!state.second && !state.used.bonus && !pendingHit, state.second + ' / ' + igorPoolMax('second')],
     command: [!!state.sup && !state.used.bonus && !!attacks && !pendingHit, state.sup + ' d8'],
     shove: [!!attacks && !pendingHit, ''],
     exchange: [!!state.sup && state.rpgMovementRemaining >= 1.5 && state.rpgMovementAvailable && !pendingHit, state.sup + ' d8'],
@@ -179,24 +185,26 @@ function render() {
     const node = $('quick-' + key + '-charge');
     if (node.textContent !== charge) node.textContent = charge;
   }
-  $('surgeValue').textContent = state.surge ? '1 / 1' : 'UTILISÉ';
-  $('secondValue').textContent = state.second ? '1 / 1' : 'UTILISÉ';
+  $('surgeValue').textContent = state.surge + ' / ' + igorPoolMax('surge');
+  $('secondValue').textContent = state.second + ' / ' + igorPoolMax('second');
   $('surgeTop').disabled = !buttons.surge[0] || cannotAct();
   $('second').disabled = !buttons.second[0] || cannotAct();
-  $('hdValue').textContent = state.hitDice + ' d10';
-  $('javelinValue').textContent = state.javelins + ' / 4';
-  $('supPips').replaceChildren(...Array.from({ length: SUP_MAX }, (_, i) => {
+  $('hdValue').textContent = state.hitDice + ' / ' + igorPoolMax('hitDice') + ' d10';
+  $('javelinValue').textContent = state.javelins + ' / ' + igorPoolMax('javelins');
+  $('supPips').replaceChildren(...Array.from({ length: Math.min(20,igorPoolMax('sup')) }, (_, i) => {
     const button = document.createElement('button');
     button.className = 'pip' + (i < state.sup ? '' : ' off');
     button.setAttribute('aria-label', 'Dé de supériorité ' + (i + 1));
-    button.onclick = () => { state.sup = i < state.sup ? i : i + 1; render(); };
+    button.onclick = () => { const n=i<state.sup?i:i+1; if(window.IgorMRC)window.IgorMRC.set('sup',n);else setResource('sup',n); };
     return button;
   }));
   document.body.classList.toggle('surge-active', state.extraAction);
   renderSignature();
   updateDamagePreview();
-  saveState();
+  const saved=saveState();
   window.CompanionV3?.syncEconomy();
+  window.IgorMRC?.refresh();
+  return saved;
 }
 
 function setRollMode(mode) {
@@ -325,20 +333,21 @@ function changeWeapon() {
 
 function toggleShield() {
   if (!consumeAction(state.shield ? 'Retirer l’écu' : 'Équiper l’écu')) return;
+  const oldBase=state.shield?22:19;
   state.shield = !state.shield;
-  delete state.rpgBaseAc;
+  if(Number.isFinite(state.rpgBaseAc))state.rpgBaseAc+=(state.shield?22:19)-oldBase;
   render();
   addLog('Écu de Faucongris ' + (state.shield ? 'équipé' : 'retiré') + ' · CA ' + (state.shield ? '22' : '19'));
 }
 
 function recoverJavelin() {
-  state.javelins = Math.min(4, state.javelins + 1);
-  render();
+  if(window.IgorMRC)return window.IgorMRC.delta('javelins',1);
+  setResource('javelins',Math.min(igorPoolMax('javelins'), state.javelins + 1));
 }
 
 function actionSurge() {
-  if (!state.surge || pendingHit || cannotAct()) return;
-  state.surge = 0;
+  if (!state.surge || state.extraAction || pendingHit || cannotAct()) return;
+  state.surge--;
   state.extraAction = true;
   triggerFX('surge');
   report('Fougue', 'Une action supplémentaire disponible ce tour.');
@@ -359,7 +368,7 @@ function report(title, text) {
 async function secondWind() {
   if (!state.second || state.used.bonus || pendingHit || cannotAct()) return;
   const spend = () => {
-    state.second = 0;
+    state.second--;
     state.used.bonus = true;
     state.bonusUsed = 'Second souffle';
   };
@@ -470,7 +479,7 @@ function toggleBanner() {
 function invokeBanner(key) {
   if (cannotAct() || !state.bannerOpen || !state[key] || state.used.bonus || pendingHit) return;
   const power = BANNER_POWERS[key];
-  state[key] = 0;
+  state[key]--;
   state[key + 'Until'] = state.turn + power.duration;
   state.used.bonus = true;
   state.bonusUsed = power.name;
@@ -522,7 +531,10 @@ function nextTurn() {
   state.turn++;
   state.round++;
   state.turnDamage = 0;
+  const protection=state.protectUntil>state.turn?{protectUntil:state.protectUntil,protectBonus:state.protectBonus}:null;
   resetEconomy();
+  if(protection)Object.assign(state,protection);
+  for(const [name,until] of Object.entries(state.mrcConditionUntil||{}))if(until<=state.turn){state.rpgTableConditions=(state.rpgTableConditions||[]).filter(n=>n!==name);delete state.mrcConditionUntil[name];}
   render();
 }
 
@@ -531,6 +543,7 @@ function resetCombatState() {
   for (const key of ['courageUntil', 'wardUntil']) {
     if (state[key] !== null) state[key] = Math.max(0, state[key] - state.turn) + 1;
   }
+  for(const name of Object.keys(state.mrcConditionUntil||{})){const left=state.mrcConditionUntil[name]-state.turn;if(left>0)state.mrcConditionUntil[name]=left+1;else{delete state.mrcConditionUntil[name];state.rpgTableConditions=(state.rpgTableConditions||[]).filter(n=>n!==name);}}
   state.turn = state.round = 1;
   state.rpgLocalTurnEnded = false;
   state.turnDamage = 0;
@@ -565,12 +578,12 @@ async function finishRest(long) {
       recovery = ' · ' + count + ' d10 dépensés · ' + healing + ' PV';
     }
   }
-  Object.assign(state, { sup: SUP_MAX, surge: 1, second: 1, courage: 1, ward: 1, courageUntil: null, wardUntil: null, speechUsed: false });
+  Object.assign(state, { sup: igorPoolMax('sup'), surge: igorPoolMax('surge'), second: igorPoolMax('second'), courage: igorPoolMax('courage'), ward: igorPoolMax('ward'), courageUntil: null, wardUntil: null, speechUsed: false });
   if (long) {
     state.hp = state.maxHp;
     state.tempHp = 0;
     state.tempSource = '';
-    state.hitDice = Math.min(MAX_DICE, state.hitDice + 4);
+    state.hitDice = Math.min(igorPoolMax('hitDice'), state.hitDice + 4);
   }
   resetCombatState();
   report(long ? 'Repos long' : 'Repos court', 'Ressources récupérées' + recovery + '.');
@@ -584,10 +597,10 @@ function requestRest(kind) {
   () => finishRest(long));
 }
 
-const resourceLimits = { sup: SUP_MAX, surge: 1, second: 1, hitDice: MAX_DICE, javelins: 4, courage: 1, ward: 1 };
+const resourceLimits = IGOR_POOL_DEFAULTS;
 function setResource(key, value) {
   if (!Object.hasOwn(resourceLimits, key) || !Number.isFinite(value)) throw Error('Ressource invalide');
-  state[key] = Math.max(0, Math.min(resourceLimits[key], Math.trunc(value)));
+  state[key] = RPGMRC.bounded(value,0,igorPoolMax(key),key);
   render();
 }
 
@@ -607,7 +620,7 @@ window.CompanionV3State = () => state;
 window.CompanionV3Log = message => addLog('Jet social · ' + message);
 window.CompanionV3UndoAdapter = {
   snapshot: () => JSON.stringify(state),
-  restore: raw => { state = JSON.parse(raw); cancelPending(); render(); },
+  restore: raw => { state = JSON.parse(raw);state.mrcMax={...IGOR_POOL_DEFAULTS,...state.mrcMax};state.mrcCustom=Array.isArray(state.mrcCustom)?state.mrcCustom:[]; cancelPending(); render(); },
   pending: () => !!pendingHit || !!document.querySelector('#rActions.show'),
 };
 

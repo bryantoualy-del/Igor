@@ -60,17 +60,17 @@
   function sync(){
     if(queued)return;queued=true;
     queueMicrotask(()=>{
-      queued=false;const current=state(),pending=bridge.pending?.()||null;if(damageCursor===null)damageCursor=Number(previous?.turn?.damage)||0;
+      queued=false;const current=state(),pending=bridge.pending?.()||null,manualCorrection=!!window.__IgorMrcCorrection;if(damageCursor===null)damageCursor=Number(previous?.turn?.damage)||0;
       if(previous){
         if(JSON.stringify(previous.hp)!==JSON.stringify(current.hp)){
-          if(previous.hp.current!==current.hp.current)emit('hp:changed',{before:previous.hp.current,after:current.hp.current,authorityRevision:current.hp.authorityRevision,authoritative:!!window.__RPGHealthApplying});
-          if(previous.hp.temp!==current.hp.temp)emit('tempHp:changed',{before:previous.hp.temp,after:current.hp.temp,source:current.hp.tempSource,authoritative:!!window.__RPGHealthApplying});
+          if(previous.hp.current!==current.hp.current)emit('hp:changed',{before:previous.hp.current,after:current.hp.current,authorityRevision:current.hp.authorityRevision,manualCorrection,authoritative:!!window.__RPGHealthApplying});
+          if(previous.hp.temp!==current.hp.temp)emit('tempHp:changed',{before:previous.hp.temp,after:current.hp.temp,source:current.hp.tempSource,manualCorrection,authoritative:!!window.__RPGHealthApplying});
         }
         for(const key of new Set([...Object.keys(previous.resources),...Object.keys(current.resources)]))
-          if(JSON.stringify(previous.resources[key])!==JSON.stringify(current.resources[key]))emit('resource:changed',{key,before:previous.resources[key]??null,after:current.resources[key]??null});
+          if(JSON.stringify(previous.resources[key])!==JSON.stringify(current.resources[key]))emit('resource:changed',{key,before:previous.resources[key]??null,after:current.resources[key]??null,manualCorrection});
         if(JSON.stringify(previous.inventorySummary)!==JSON.stringify(current.inventorySummary))emit('inventory:changed',{inventorySummary:current.inventorySummary});
         if(previous.turn.number!==current.turn.number||previous.turn.active!==current.turn.active)emit('turn:started',{turn:current.turn});
-        if(JSON.stringify({...previous,updatedAt:''})!==JSON.stringify({...current,updatedAt:''})){stateRevision++;current.stateRevision=stateRevision;lastUpdated=new Date().toISOString();current.updatedAt=lastUpdated;emit('state:changed',{state:current})}
+        if(JSON.stringify({...previous,updatedAt:''})!==JSON.stringify({...current,updatedAt:''})){stateRevision++;current.stateRevision=stateRevision;lastUpdated=new Date().toISOString();current.updatedAt=lastUpdated;emit('state:changed',{state:current,manualCorrection})}
       }
       const key=pending?JSON.stringify(pending):null;
       if(key&&pendingMissingTimer){clearTimeout(pendingMissingTimer);pendingMissingTimer=null}
