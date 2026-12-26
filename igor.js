@@ -161,10 +161,10 @@ function render() {
   }
   $('shieldButton').textContent = (state.shield ? 'Retirer' : 'Équiper') + ' l’écu · action';
   $('shieldButton').disabled = !canUseAction() || !!pendingHit;
-  const banner = state.bannerOpen ? 'Déployé' : 'Replié';
+  const banner = state.bannerOpen ? 'Déployé · vigilance à 6 m' : 'Replié';
   const effects = Object.entries(BANNER_POWERS)
     .filter(([key]) => state[key + 'Until'] > state.turn)
-    .map(([key, power]) => power.name + ' · ' + (state[key + 'Until'] - state.turn) + ' tours');
+    .map(([key, power]) => power.name + ' · 6 m · ' + (state[key + 'Until'] - state.turn) + ' tours restants');
   $('bannerState').textContent = [banner, ...effects].join('\n');
   $('bannerToggle').textContent = (state.bannerOpen ? 'Replier' : 'Déployer') + ' · action';
   $('bannerToggle').disabled = !canUseAction() || !!pendingHit;
@@ -473,7 +473,7 @@ function toggleBanner() {
   if (!consumeAction(state.bannerOpen ? 'Replier l’étendard' : 'Déployer l’étendard')) return;
   state.bannerOpen = !state.bannerOpen;
   if (!state.bannerOpen) state.courageUntil = state.wardUntil = null;
-  report('Étendard de la rune de guerre', state.bannerOpen ? 'Déployé · vigilance dans un rayon de 6 m.' : 'Replié · les effets en cours prennent fin.');
+  report('Étendard de la rune de guerre', state.bannerOpen ? 'Déployé · révèle les créatures invisibles en vue dans un rayon de 6 m · les effets prennent fin au repli.' : 'Replié · les effets en cours prennent fin.');
 }
 
 function invokeBanner(key) {
@@ -498,7 +498,7 @@ async function inspiringLeader() {
   }
   if (await setTempHp(10, 'Chef inspirant')) {
     state.speechUsed = true;
-    report('Chef inspirant', 'Igor gagne 10 PV temporaires. Jusqu’à cinq autres bénéficiaires éligibles peuvent en recevoir à la table.');
+    report('Chef inspirant', '10 PV temporaires par bénéficiaire · Jusqu’à six créatures éligibles, Igor compris · Les PV temporaires ne se cumulent pas.');
   }
 }
 

@@ -46,7 +46,7 @@ window.COMPANION_V3 = {
     equipment('Harnois', 'CA 18, +1 avec le style Défense. Désavantage en Discrétion.'),
     equipment('Écu de Faucongris', 'Bouclier +1. Donne +3 CA au total pour une CA de 22. L’équiper ou le retirer demande une action.', {art:'ecu'}),
     equipment('Bottes des terres hivernales', 'Résistance au froid, neige et glace ignorées comme terrain difficile. Protègent jusqu’à −46 °C, ou −73 °C avec des vêtements épais.', {art:'bottes',attuned:true}),
-    equipment('Étendard de la rune de guerre', 'Action pour déployer ou replier. Les deux pouvoirs demandent chacun une action bonus et récupèrent au repos. Déployé, révèle les créatures invisibles en vue dans un rayon de 6 m. Don de bataille : rituel de 8 h qui détruit la bannière et protège les bénéficiaires de la peur dans une sphère de 150 m, avec +1 en CA et aux jets d’attaque.', {art:'etendard',attuned:true}),
+    equipment('Étendard de la rune de guerre', 'Action pour déployer ou replier. Les deux pouvoirs demandent chacun une action bonus et récupèrent au repos. Déployé, révèle les créatures invisibles en vue dans un rayon de 6 m. Don de bataille : sphère de 150 m. Les bénéficiaires sont protégés de la peur et gagnent +1 en CA et aux jets d’attaque. Rituel de 8 h qui détruit la bannière.', {art:'etendard',attuned:true}),
     equipment('Arsenal sans fond', 'Réserve extradimensionnelle de 227 kg et 1,8 m³. Une interaction pour ranger ou sortir une arme ou l’étendard. Accès au compartiment principal par une action. Garder la lame hors de l’Arsenal pour bénéficier de son alerte.', {art:'arsenal'}),
     equipment('Matériel de patrouille', 'Corde de 15 m, soins, pitons, sifflet, carnet huilé, craie, moufles, manteau et 10 po.'),
   ],
