@@ -245,7 +245,7 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
   <div id="igorTargetChoices" class="rpg-group-grid"></div>
 </dialog>
 <main class="app">
-<section class="top">
+<section class="top soc-top">
   <div class="identity">
     <div class="identity-copy"><div class="eyebrow">Armée d’Artorigus · Faucongris</div><h1>Igor Dragan</h1><p>Guerrier 8 · Maître de guerre · Humain · Sergent-major</p></div>
     <div class="signature" aria-label="Emblème de Igor Dragan" role="img"><img src="assets/emblem-transparent.png" alt=""></div>
@@ -253,7 +253,7 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
   <div class="vitals">
     <div class="stat hpstat"><small>Points de vie</small><div class="hp-main-row"><label><span class="sr">PV actuels</span><input id="hp" class="num" type="number" min="0" max="76" value="76"></label><b id="healthMaxHp">/ 76</b></div><div class="hp-actions"><button class="mini" onclick="applyHpPrompt('damage')">Dégâts</button><button class="mini" onclick="applyHpPrompt('heal')">Soins</button></div></div>
     <div class="stat tempstat"><small>PV temp</small><input id="tempHpInput" class="num temp-input" type="number" min="0" step="1" value="0" inputmode="numeric" aria-label="PV temporaires"><span id="tempHpSource" class="temp-source">aucun</span></div>
-    <div class="stat"><small>CA</small><b id="acValue">22</b></div><div class="stat"><small>Initiative</small><b id="initiativeValue">+0 · Av.</b></div><div class="stat"><small>Vitesse</small><b id="speedValue">9 m</b></div><div class="stat"><small>Au toucher</small><b>+8</b></div><div class="stat"><small>DD manœuvres</small><b>16</b></div>
+    <div class="stat"><small>CA</small><b id="acValue">22</b></div><div class="stat"><small>Initiative</small><b id="initiativeValue">+0 · Av.</b></div><div class="stat"><small>Vitesse</small><b id="speedValue">9 m</b></div><div class="stat"><small>Au toucher</small><b>+8</b></div><div class="stat"><small>DD manœuvres</small><b>16</b></div><div class="stat"><small>Maîtrise</small><b>+3</b></div>
   </div>
 </section>
 
@@ -353,8 +353,8 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
 <script src="companion-v3.js?v=mrc-1.1"></script><link rel="stylesheet" href="companion-feedback.css?v=audit1"><script src="companion-feedback.js?v=4-lot1-dialogs"></script>
 <script src="companion-api.js?v=mrc-1.1"></script>
 <script src="rpg-visual-types.js?v=2.3"></script>
-<script src="rpg-table-session.js?v=mrc-1.1"></script><script src="rpg-resolution.js?v=5-table-free-1"></script><script src="rpg-connect-icon-registry.js?v=2.3"></script><script src="rpg-reactions.js?v=4-lot1-dialogs"></script><script src="rpg-concentration.js?v=20261014-lot4-final"></script><script src="rpg-player-saves.js?v=24-lot2-shared-blessing"></script>
-<script src="rpg-turn-start.js?v=24-turns"></script><script src="rpg-correction-schema.js?v=mrc-1.1"></script><script src="rpg-corrections.js?v=mrc-1.1"></script><script src="rpg-connect-client.js?v=igor-1.1"></script><script src="rpg-multi-target.js?v=4-lot1-dialogs"></script><script src="rpg-effective-damage.js?v=4-lot1-dialogs"></script><script src="rpg-multi-target-ui.js?v=4-lot1-dialogs"></script><script src="social-dice.js?v=4-lot1-dialogs"></script><script type="module" src="dice-engine.js?v=4-lot1-dialogs"></script><script src="companion-turnbar.js?v=igor-1.1"></script>
+<script src="rpg-table-session.js?v=mrc-1.1"></script><script src="rpg-resolution.js?v=5-table-free-1"></script><script src="rpg-connect-icon-registry.js?v=2.3"></script><script src="rpg-reactions.js?v=4-lot1-dialogs"></script><script src="rpg-concentration.js?v=20261014-lot4-final"></script><script src="rpg-player-saves.js?v=tablet-02"></script>
+<script src="rpg-turn-start.js?v=24-turns"></script><script src="rpg-correction-schema.js?v=mrc-1.1"></script><script src="rpg-corrections.js?v=mrc-1.1"></script><script src="rpg-connect-client.js?v=igor-1.1"></script><script src="rpg-multi-target.js?v=4-lot1-dialogs"></script><script src="rpg-effective-damage.js?v=4-lot1-dialogs"></script><script src="rpg-multi-target-ui.js?v=4-lot1-dialogs"></script><script src="social-dice.js?v=tablet-02"></script><script type="module" src="dice-engine.js?v=tablet-02"></script><script src="companion-turnbar.js?v=igor-1.1"></script>
 <script src="rpg-health.js?v=5-table-free-1"></script>
 <script>window.RPGOpportunityConfig=[{id:'opportunity',label:'Attaque d’opportunité',selector:'#opportunityButton'}];</script><script src="rpg-opportunities.js?v=4-lot1-dialogs"></script><script src="rpg-triggered-effects.js?v=4-lot1-dialogs"></script>
 <script src="mj-journal-model.js?v=4-lot1-dialogs"></script><script src="rpg-undo.js?v=v5-undo-revision-2"></script><script src="rpg-group.js?v=igor-1.1"></script>
@@ -377,6 +377,6 @@ nav.tabs{display:flex!important;align-items:center!important;gap:5px!important;m
 <script src="./last-stand-visuals.js?v=1"></script>
 <link rel="stylesheet" href="igor-mrc.css?v=1.1.0">
 <script src="igor-mrc.js?v=1.1.0"></script>
-</body></html>
+<link rel="stylesheet" href="design-system/characteristics/v1.0.1/characteristics.css"><link rel="stylesheet" href="compact-turn.css?v=tablet-02"><link rel="stylesheet" href="tablet-socle.css?v=1"><script src="tablet-socle-common.js?v=1"></script><script src="compact-turn.js?v=tablet-02"></script><script src="tablet-socle.js?v=1"></script></body></html>
 
 

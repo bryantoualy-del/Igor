@@ -31,7 +31,7 @@
  function updateEffectLabel() {
   if (!summary) return;
   const effects = [blessingActive() && 'Bénédiction', manualEffects.aura && 'Aura'].filter(Boolean);
-  summary.textContent = ['JDS', ...effects].join(' · ');
+  summary.textContent = ['Effets', ...effects].join(' · ');
  }
  let blessingToggle;
  function updateBlessing() {
@@ -67,7 +67,7 @@
 
  function send(item){if(!item.request.local&&!item.cancelled&&item.result&&item.finalized&&!item.ack&&online())api.emitLocal('player-save:result',item.result,item.request.requestId+':result')}
  function finish(item,result){if(item.request.local){if(item.finalized)return;item.finalized=true;if(current!==item)return;window.RPGPlayerSaves.lastLocal=result;localItem=null;current=null;if(dialog.open)dialog.close();queueMicrotask(next);return;}if(item.finalized)return;item.result={requestId:item.request.requestId,combatId:item.request.combatId,targetId:item.request.targetId,ability:item.request.ability,dc:item.request.dc,...result};item.finalized=true;persist();send(item);if(dialog.open)dialog.close();current=null;queueMicrotask(next)}
- function next(){if(current)return;const item=localItem||Object.values(ledger).find(x=>!x.cancelled&&!x.finalized&&x.request.combatId===currentCombatId);if(!item)return;current=item;if(item.firstRoll&&item.indomitableDecision==null)return offerIndomitable(item);if(item.firstRoll&&item.indomitableDecision==='use')return reroll(item);if(item.result)return finish(item,item.result);const q=item.request,keys=new Set((q.conditions||[]).map(c=>norm(c.name)));
+ function next(){if(current)return;const item=localItem||Object.values(ledger).find(x=>!x.cancelled&&!x.finalized&&x.request.combatId===currentCombatId);if(!item)return;current=item;if(item.request.quick){void quickLocal(item);return;}if(item.firstRoll&&item.indomitableDecision==null)return offerIndomitable(item);if(item.firstRoll&&item.indomitableDecision==='use')return reroll(item);if(item.result)return finish(item,item.result);const q=item.request,keys=new Set((q.conditions||[]).map(c=>norm(c.name)));
   if(['FOR','DEX'].includes(q.ability)&&['etourdi','paralyse','inconscient','petrifie'].some(k=>keys.has(k)))return finish(item,{automatic:true,rolls:[],modifier:0,penalties:[],total:0,success:false,mode:'auto-fail'});
   const native=bridge.saveProfile?.(q.ability,q),p=native&&bridge.id==='zephyr'?{...native,modifier:native.modifier-4}:native;if(!p||!Number.isFinite(p.modifier)){current=null;throw Error('Profil de JdS absent : demande conservée en attente')}
   dialog.querySelector('[data-save-detail]').textContent=bridge.name+' · '+q.source+' · '+q.ability+(q.local?'':' DD '+q.dc)+' · bonus '+(p.modifier>=0?'+':'')+p.modifier+(p.advantage?' · avantage':'')+(p.disadvantage?' · désavantage':'');
@@ -101,7 +101,33 @@
  }
  function restore(payload){if(current&&!current.request.local&&current.request.combatId!==payload.combatId){current=null;if(dialog.open)dialog.close()}currentCombatId=payload.combatId;for(const q of payload.playerSavePending||[])receive('player-save:request',q);for(const item of Object.values(ledger))if(item.request.combatId===payload.combatId){if(item.firstRoll&&!item.finalized){next();continue}if(item.result&&!item.finalized&&current!==item)finish(item,item.result);else send(item)}next()}
  setInterval(()=>{for(const item of Object.values(ledger))send(item)},3000);
- window.RPGPlayerSaves={prepareLocal,takeAttackBless,cancelRequests:ids=>{for(const item of Object.values(ledger))if(ids.includes(item.request.requestId)){item.cancelled=true;item.ack=true;item.finalized=true;if(current===item){current=null;if(dialog.open)dialog.close();if(indom.open)indom.close()}}persist()},receive,restore,pending:()=>Object.values(ledger).filter(x=>!x.result).map(x=>x.request)};
+ window.RPGPlayerSaves={prepareLocal,prepareQuick,takeAttackBless,cancelRequests:ids=>{for(const item of Object.values(ledger))if(ids.includes(item.request.requestId)){item.cancelled=true;item.ack=true;item.finalized=true;if(current===item){current=null;if(dialog.open)dialog.close();if(indom.open)indom.close()}}persist()},receive,restore,pending:()=>Object.values(ledger).filter(x=>!x.result).map(x=>x.request)};
+
+
+ // The voluntary header roll shares the native profile and queue, not Encounter's mandatory flow.
+ async function quickLocal(item){
+  const q=item.request,keys=new Set((q.conditions||[]).map(c=>norm(c.name)));
+  if(['FOR','DEX'].includes(q.ability)&&['etourdi','paralyse','inconscient','petrifie'].some(k=>keys.has(k))){
+   try{await window.RPGDialogs.alert('JdS '+q.ability+' · Échec automatique (état actif).');}
+   finally{finish(item,{automatic:true,rolls:[],modifier:0,penalties:[],total:0,success:false,mode:'auto-fail'});}
+   return;
+  }
+  const p=bridge.saveProfile(q.ability,q);
+  const ownAura=bridge.id==='zephyr';
+  const base=p.modifier-(ownAura?4:0),auraBonus=ownAura||manualEffects.aura===true?4:0,bless=blessingActive();
+  const adv=q.mode==='adv'||!!p.advantage,dis=q.mode==='dis'||!!p.disadvantage||(q.ability==='DEX'&&keys.has('entrave'));
+  const mode=adv===dis?'normal':adv?'adv':'dis',rolls=Array.from({length:mode==='normal'?1:2},()=>die(20));
+  const natural=mode==='adv'?Math.max(...rolls):Math.min(...rolls);
+  const total=natural+base+auraBonus;
+  const result={rolls,natural,modifier:base+auraBonus,baseModifier:base,effectBonus:auraBonus,blessRoll:0,auraBonus,auraConfirmed:!!auraBonus,total,mode,provisional:bless,penalties:[]};
+  try{await window.CompanionSaveUI.show({label:'JdS '+q.ability+' · Table Libre',mode,rolls,chosen:natural,total,verdict:bless?'Total provisoire':'Jet de sauvegarde',saveBreakdown:{base,aura:auraBonus,bless}});}
+  finally{finish(item,result);}
+ }
+ function prepareQuick(ability,mode='normal'){
+  if(current||!['FOR','DEX','CON','INT','SAG','CHA'].includes(ability))return false;
+  localItem={request:{local:true,quick:true,mode,requestId:crypto.randomUUID(),combatId:'local',targetId:bridge.id,source:'Table Libre',ability,dc:0,conditions:api.getState().statuses.map(name=>({name}))}};
+  next();return true;
+ }
 
  function prepareLocal(ability){if(current||!['FOR','DEX','CON','INT','SAG','CHA'].includes(ability))return false;localItem={request:{local:true,requestId:crypto.randomUUID(),combatId:'local',targetId:bridge.id,source:'Table Libre',ability,dc:0,conditions:api.getState().statuses.map(name=>({name}))}};next();return true;}
  document.querySelector('[data-combat-saves]')?.addEventListener('click', event => {
