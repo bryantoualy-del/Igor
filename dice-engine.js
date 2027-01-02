@@ -1,4 +1,4 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js';
+const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js').catch(() => null);
 
 const theme=window.CompanionDiceTheme||{id:'companion',primary:'#6f588e',rim:'#b8a0de',secondary:'#a67b50',floor:'#15111b',surface:['#8267ab','#5b447e','#36284e','#20182e'],edge:'#ded0ec'};
 const SETTINGS_KEY='ccDiceSettingsV1:'+theme.id;
@@ -31,7 +31,7 @@ function ensureOverlay(){
 
 function ensureThree(){
   ensureOverlay();
-  if(webglUnavailable)return false;
+  if(!THREE || webglUnavailable)return false;
   if(renderer) return true;
   try{
     const canvas=overlay.querySelector('.cc-dice-canvas');
@@ -165,7 +165,7 @@ function clearDice(){
   currentDice=[];
 }
 
-const preferredReadNormal=new THREE.Vector3(0,.18,1).normalize();
+const preferredReadNormal=THREE ? new THREE.Vector3(0,.18,1).normalize() : null;
 
 function updateFaceLabelVisibility(group){
   if(!group?.userData?.labels) return;
@@ -295,19 +295,35 @@ async function performFallback(opts){
   o.querySelector('.cc-dice-status').textContent=rolls.length===2?'Dé retenu : '+chosen:'Face obtenue : '+chosen;
   await sleep(settings.speed==='fast'?210:470);
   if(currentResolve===null)return;
-  if(chosen===20)o.classList.add('nat20');if(chosen===1)o.classList.add('nat1');
+  if(!opts.saveBreakdown){if(chosen===20)o.classList.add('nat20');if(chosen===1)o.classList.add('nat1');}
   o.querySelector('.cc-dice-verdict').textContent=opts.verdict||(chosen===20?'20 naturel · critique':chosen===1?'1 naturel · échec critique':'Résultat du jet');
   o.querySelector('.cc-dice-total').textContent=opts.total!=null?String(opts.total):String(chosen);
-  o.querySelector('.cc-dice-detail').textContent=opts.detail||('d20 '+chosen);
+  if(opts.saveBreakdown&&window.CompanionSaveUI)window.CompanionSaveUI.render(o,opts);
+  else o.querySelector('.cc-dice-detail').textContent=opts.detail||('d20 '+chosen);
   o.querySelector('.cc-dice-result').classList.add('show');o.classList.add('reveal');
-  if(chosen===20){tone('crit');vibrate([22,30,44])}
+  if(chosen===20&&!opts.saveBreakdown){tone('crit');vibrate([22,30,44])}
   o.dataset.dismissable='1';updateQueueBadge();
   if(queue.length){await sleep(settings.speed==='fast'?520:980);if(o.dataset.dismissable==='1')finishCurrent()}
 }
 
 async function perform(opts,resolve){
   settings=loadSettings();
-  if(settings.speed==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches){resolve();busy=false;pump();return}
+  if(settings.speed==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches||(opts.saveBreakdown&&!THREE)){
+    if(opts.saveBreakdown){
+      currentResolve=resolve;
+      const o=ensureOverlay(),chosen=opts.chosen;
+      o.className='open fallback reveal';o.dataset.dismissable='1';
+      o.querySelector('.cc-dice-title').textContent=opts.label;
+      o.querySelector('.cc-dice-status').textContent=opts.mode==='adv'?'Avantage · meilleur résultat':opts.mode==='dis'?'Désavantage · résultat le plus faible':'Jet normal';
+      o.querySelector('.cc-dice-fallback span').textContent=String(chosen);
+      o.querySelector('.cc-dice-verdict').textContent=opts.verdict;
+      o.querySelector('.cc-dice-total').textContent=String(opts.total);
+      window.CompanionSaveUI.render(o,opts);
+      o.querySelector('.cc-dice-result').classList.add('show');
+      return;
+    }
+    resolve();busy=false;pump();return;
+  }
   currentResolve=resolve;
   const o=ensureOverlay();
   const ok=ensureThree();
@@ -324,7 +340,7 @@ async function perform(opts,resolve){
   subtitle.textContent=mode==='adv'?'Avantage · meilleur résultat':mode==='dis'?'Désavantage · résultat le plus faible':'Jet normal';
   heading.replaceChildren(document.createTextNode(opts.label||'Jet de d20'),subtitle);
   o.querySelector('.cc-dice-status').textContent=settings.speed==='fast'?'Jet rapide':'Lancer du d20';
-  if(chosen===20)o.classList.add('nat20');if(chosen===1)o.classList.add('nat1');
+  if(!opts.saveBreakdown){if(chosen===20)o.classList.add('nat20');if(chosen===1)o.classList.add('nat1');}
   o.classList.add('open');resizeRenderer();startLoop();vibrate(14);tone('start');
   currentDice=rolls.map((v,i)=>createD20(v,i,rolls.length));
   const duration=settings.speed==='fast'?680:1620;
@@ -336,11 +352,12 @@ async function perform(opts,resolve){
   await sleep(settings.speed==='fast'?90:190);
   o.querySelector('.cc-dice-verdict').textContent=opts.verdict||(chosen===20?'20 naturel · critique':chosen===1?'1 naturel · échec critique':'Résultat du jet');
   o.querySelector('.cc-dice-total').textContent=opts.total!=null?String(opts.total):String(chosen);
-  o.querySelector('.cc-dice-detail').textContent=opts.detail||('d20 '+chosen);
+  if(opts.saveBreakdown&&window.CompanionSaveUI)window.CompanionSaveUI.render(o,opts);
+  else o.querySelector('.cc-dice-detail').textContent=opts.detail||('d20 '+chosen);
   o.querySelector('.cc-dice-result').classList.add('show');
   o.classList.add('reveal');
-  if(chosen===20){tone('crit');vibrate([22,30,44])}
-  else if(chosen===1){vibrate([36,24,36])}
+  if(chosen===20&&!opts.saveBreakdown){tone('crit');vibrate([22,30,44])}
+  else if(chosen===1&&!opts.saveBreakdown){vibrate([36,24,36])}
   o.dataset.dismissable='1';
   updateQueueBadge();
   if(queue.length){await sleep(settings.speed==='fast'?520:980);if(o.dataset.dismissable==='1')finishCurrent()}

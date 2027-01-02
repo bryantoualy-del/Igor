@@ -27,6 +27,7 @@ function go(id){const powers=id==='powers';if(id==='combat'||powers)id=cfg.comba
 nav.addEventListener('click',e=>{let b=e.target.closest('[data-v3-tab]');if(b)go(b.dataset.v3Tab);else if(e.target.closest('[data-tab]')){document.body.classList.remove('v3-secondary-view');$('.v3-social-tabs').hidden=true;host.querySelectorAll('.v3-panel').forEach(p=>p.hidden=true);host.querySelectorAll('[data-v3-go]').forEach(x=>x.classList.toggle('active',x.dataset.v3Go==='combat'));nav.querySelectorAll('[data-v3-tab]').forEach(x=>x.classList.remove('active'));}});
 host.addEventListener('click',e=>{const b=e.target.closest('[data-v3-go],[data-v3-social-go]');if(b)go(b.dataset.v3Go||b.dataset.v3SocialGo)});
 let socialMode='normal';
+window.IgorCheck=ability=>{const old=socialMode;socialMode='normal';try{roll(ability,cfg.social.abilities[ability])}finally{socialMode=old}};
 function roll(label,bonus){
   const a=Math.floor(Math.random()*20)+1;
   const b=socialMode==='normal'?null:Math.floor(Math.random()*20)+1;
@@ -34,7 +35,7 @@ function roll(label,bonus){
   const dice=b===null?'d20 '+a:'d20 '+a+' / '+b+' → '+n;
   const mode=socialMode==='adv'?' · avantage':socialMode==='dis'?' · désavantage':'';
   const msg=label+' : '+dice+' '+(bonus<0?'−':'+')+' '+Math.abs(bonus)+' = '+(n+bonus)+mode+(n===1?' · 1 naturel':n===20?' · 20 naturel':'');
-  let out=$('#v3-roll');out.textContent=msg;out.hidden=false;window.CompanionSocialDice?.show({label,dice:b===null?a:[a,b],bonus,total:n+bonus,mode:socialMode});try{window.CompanionV3Log?.(msg);}catch{}
+  let out=$('#v3-roll');if(out){out.textContent=msg;out.hidden=false;}window.CompanionSocialDice?.show({label,dice:b===null?a:[a,b],bonus,total:n+bonus,mode:socialMode});try{window.CompanionV3Log?.(msg);}catch{}
 }
 let socialPane='skills';
 function renderSocial(){
